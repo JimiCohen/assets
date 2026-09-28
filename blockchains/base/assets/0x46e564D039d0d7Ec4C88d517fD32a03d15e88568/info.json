@@ -1,0 +1,25 @@
+{
+    "name": "MGRO",
+    "type": "BASE",
+    "symbol": "MGRO",
+    "decimals": 18,
+    "website": "https://burn.treegens.app/",
+    "description": "MGRO is the Treegens eco-credit token on Base. One MGRO represents one real mangrove grown for three or more years, minted only through Treegens' Proof of Tree verification. Holders can permanently retire (burn) MGRO.",
+    "explorer": "https://basescan.org/token/0x46e564D039d0d7Ec4C88d517fD32a03d15e88568",
+    "status": "active",
+    "id": "0x46e564D039d0d7Ec4C88d517fD32a03d15e88568",
+    "links": [
+        {
+            "name": "x",
+            "url": "https://x.com/treegens"
+        },
+        {
+            "name": "telegram",
+            "url": "https://t.me/TreegenFam"
+        },
+        {
+            "name": "whitepaper",
+            "url": "https://docs.google.com/document/d/1EMVpRSn_Ketk4mIJ41DHPKUvIiWCIte4DIeXlHUDdIA/edit?usp=sharing"
+        }
+    ]
+}

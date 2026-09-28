@@ -1,0 +1,28 @@
+{
+    "name": "Treegens",
+    "type": "BASE",
+    "symbol": "TGN",
+    "decimals": 18,
+    "website": "https://treegens.org/",
+    "description": "TGN is the governance token of the Treegens DAO on Base. Holders vote onchain on the direction of Treegens, a project funding mangrove tree planting with filmed, GPS-tagged video proof, and can stake TGN to become verifiers who confirm real plantings.",
+    "explorer": "https://basescan.org/token/0xD75dfa972C6136f1c594Fec1945302f885E1ab29",
+    "status": "active",
+    "id": "0xD75dfa972C6136f1c594Fec1945302f885E1ab29",
+    "links": [
+        {
+            "name": "x",
+            "url": "https://x.com/treegens"
+        },
+        {
+            "name": "telegram",
+            "url": "https://t.me/TreegenFam"
+        },
+        {
+            "name": "whitepaper",
+            "url": "https://docs.google.com/document/d/1EMVpRSn_Ketk4mIJ41DHPKUvIiWCIte4DIeXlHUDdIA/edit?usp=sharing"
+        }
+    ],
+    "tags": [
+        "governance"
+    ]
+}
