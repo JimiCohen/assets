@@ -32,7 +32,7 @@ def process(src, f, jit=True):
                 z = 1-.06*2**i*.5 if i < 5 else .25; z = max(z, .3); A2 = np.float32([[z, 0, cx*(1-z)], [0, z, cy*(1-z)]]); r = .5*r+.5*cv2.warpAffine(r, A2, (w//4, h//4), flags=cv2.INTER_LINEAR)
             rays = cv2.GaussianBlur(r, (0, 0), 2)*k*.45
     up = lambda x: cv2.resize(x, (w, h), interpolation=cv2.INTER_CUBIC); c = c+.32*np.maximum(up(b), 0)+np.maximum(up(rays), 0)*L*np.array([1, .8, .5], np.float32)
-    c = c*(2.05-.03*L); x = look(agx(c.astype(np.float32)), 1.22+.18*L, 1.17+.31*L)
+    c = c*(2.05-.03*L); x = look(agx(c.astype(np.float32)), (1.22+.18*L)*(1.08+.15*L), (1.17+.31*L)*1.06)
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); v = 1-.22*ss(.45, 1.15, np.hypot((xx/w-.5)*1.25, yy/h-.5)*1.55); x = x*v[..., None]
     if f >= 280: 
         a = title(w, h, f-282); sh = cv2.GaussianBlur(a, (0, 0), 14*w/1920); x = x*(1-.35*sh[..., None]); x = x*(1-a[..., None])+a[..., None]*np.array([1, .985, .95], np.float32)

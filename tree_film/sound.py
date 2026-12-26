@@ -33,7 +33,7 @@ for k in range(1500):
 add(bp(x, 1800, 7500), 0, .11)
 # the green wave: airy whoosh passing outwards + deep bloom
 c = np.exp(-((t-9.0)/1.15)**2); sw = R.normal(size=N); out[:, 0] += bp(sw, 250, 1400)*c*.30; out[:, 1] += bp(np.roll(sw, 900), 250, 1400)*c*.30
-u = np.maximum(t-7.9, 0); out += (np.sin(2*np.pi*(46*u+4*np.sin(u)))*np.exp(-u*.75)*(1-np.exp(-u*7))*.34)[:, None]
+u = np.maximum(t-7.9, 0); out += (np.sin(2*np.pi*(46*u+4*np.sin(u)))*np.exp(-u*.75)*(1-np.exp(-u*7))*.17)[:, None]
 # score (D major): sparse piano -> strings
 def piano(f, at, g, pan=0, dur=4.):
     n = int(dur*SR); u = np.arange(n)/SR; x = 0
@@ -51,10 +51,10 @@ pad([50, 57], .3, 5., .07); pad([50, 57, 62, 66], 4., 7., .15); pad([43, 55, 59,
 def chirp(at, f, pan, g):
     for j in range(R.integers(2, 6)):
         n = int(R.uniform(.05, .13)*SR); u = np.linspace(0, 1, n); fr = f*(1+R.choice([-1, 1])*.22*u+.05*np.sin(u*40)); add(np.sin(2*np.pi*np.cumsum(fr)/SR)*np.sin(np.pi*u)**1.5, at, g, pan); at += R.uniform(.09, .17)
-for k in range(17): chirp(8.6+5.0*R.uniform()**.8, R.uniform(2600, 5200), R.uniform(-.9, .9), R.uniform(.012, .04))
+for k in range(17): chirp(8.6+5.0*R.uniform()**.8, R.uniform(2600, 5200), R.uniform(-.9, .9), R.uniform(.03, .085))
 for k in range(34):         # wing flutter
     n = int(.09*SR); add(bp(R.normal(size=n), 300, 1500)*np.hanning(n), 10.1+k*.075, .07*np.sin(np.pi*k/34), .8-1.4*k/34)
 # room / valley reverb
 n = int(2.6*SR); u = np.arange(n)/SR
 wet = np.stack([fftconvolve(out[:, c], lp(R.normal(size=n), 5200)*np.exp(-u*2.5)*np.minimum(1, u*80))[:N] for c in (0, 1)], 1); wet *= np.sqrt((out**2).mean()/(wet**2).mean()); y = out+wet*(.22+.28*ss(5, 9, t))[:, None]
-y *= (ss(0, .3, t)*(1-ss(13.3, 13.98, t)))[:, None]; y = np.tanh(y/np.abs(y).max()*1.7)/np.tanh(1.7)*.89; wavfile.write(sys.argv[1], SR, (y*32767).astype(np.int16)); print('rms', [round(float(np.sqrt((y[int(i*SR):int((i+1)*SR)]**2).mean())), 3) for i in range(14)])
+y *= (ss(0, .3, t)*(1-ss(13.3, 13.98, t)))[:, None]; y = np.tanh(y/np.abs(y).max()*1.15)/np.tanh(1.15)*.80; wavfile.write(sys.argv[1], SR, (y*32767).astype(np.int16)); print('rms', [round(float(np.sqrt((y[int(i*SR):int((i+1)*SR)]**2).mean())), 3) for i in range(14)])
