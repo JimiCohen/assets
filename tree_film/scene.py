@@ -72,16 +72,20 @@ def m_grass(t):
 def m_flower(t):
     c = t.attr('rnd').outputs['Fac']; r = t.n('ShaderNodeObjectInfo').outputs['Random']; pet = t.mix(t.ss(r, .45, .55), (.85, .82, .75), (.90, .52, .06)); return leafshader(t, t.mix(c, (.08, .15, .02), pet), t.mix(c, (.2, .35, .05), pet), .45, .02)
 def m_glove(t):
-    p = t.n('ShaderNodeTexCoord').outputs['Object']; k = t.attr('coat').outputs['Fac']; x, y, z = t.sep(p)[0:3]; big = t.noise(p, 45., 4., .6, 1.2); fine = t.noise(p, 500., 3., .7)
+    p = t.xyz(*[t.attr(k).outputs['Fac'] for k in ('rx', 'ry', 'rz')]); k = t.attr('coat').outputs['Fac']; x, y, z = t.sep(p)[0:3]; big = t.noise(p, 45., 4., .6, 1.2); fine = t.noise(p, 500., 3., .7)
     knit = t.m('MULTIPLY', t.m('SINE', t.m('MULTIPLY', x, 2600.)), t.m('SINE', t.m('MULTIPLY', y, 2600.))); dirt = t.ss(t.noise(p, 32., 5., .7), .46, .68)
     fab = t.mix(t.m('MULTIPLY', dirt, .55), (.62, .52, .36), (.17, .10, .055)); rub = t.mix(t.m('MULTIPLY', dirt, .75), (.035, .17, .10), (.11, .066, .037)); edge = t.ss(k, .42, .58)
     h = t.mix(edge, t.m('ADD', t.m('MULTIPLY', knit, .10), big), t.m('ADD', t.m('MULTIPLY', fine, .35), big)); return principled(t, t.mix(edge, fab, rub), t.m('SUBTRACT', .92, t.m('MULTIPLY', edge, .35)), t.bump(h, .6, .004), .35)
 def m_sleeve(t):
-    """red buffalo-check flannel"""
-    p = t.n('ShaderNodeTexCoord').outputs['Object']; x, y, z = t.sep(p)[0:3]; n = t.noise(p, 22., 5., .65); f = t.noise(p, 420., 3., .7)
-    ang = t.m('ARCTAN2', z, x); ck = lambda v: t.ss(t.m('SINE', v), -.12, .12); A = ck(t.m('MULTIPLY', y, 118.)); B = ck(t.m('MULTIPLY', ang, 5.)); k = t.m('MULTIPLY', t.m('ADD', A, B), .5)
-    c = t.mix(k, (.42, .035, .022), (.030, .012, .012)); thin = t.m('MAXIMUM', t.ss(t.m('ABSOLUTE', t.m('SINE', t.m('MULTIPLY', y, 59.))), .06, .03), t.ss(t.m('ABSOLUTE', t.m('SINE', t.m('MULTIPLY', ang, 2.5))), .06, .03))
-    c = t.mix(t.m('MULTIPLY', thin, .5), c, (.62, .48, .30)); c = t.mix(t.m('MULTIPLY', f, .3), c, (.25, .14, .11)); return principled(t, c, .95, t.bump(t.m('ADD', t.m('MULTIPLY', f, .12), n), .6, .006), .05)
+    """worn red check flannel; pattern lives in cloth coordinates"""
+    y = t.attr('len').outputs['Fac']; ca = t.attr('ca').outputs['Fac']; sa = t.attr('sa').outputs['Fac']; ang = t.m('ARCTAN2', sa, ca); q = t.xyz(t.m('MULTIPLY', ca, .05), y, t.m('MULTIPLY', sa, .05))
+    warp = t.m('MULTIPLY', t.m('SUBTRACT', t.noise(q, 14., 3.), .5), .012); y2 = t.m('ADD', y, warp); n = t.noise(q, 26., 5., .65); f = t.noise(q, 700., 3., .75); fz = t.noise(q, 240., 3., .7)
+    ck = lambda v: t.ss(t.m('ADD', t.m('SINE', v), t.m('MULTIPLY', t.m('SUBTRACT', fz, .5), .35)), -.16, .16); A = ck(t.m('MULTIPLY', y2, 190.)); B = ck(t.m('ADD', t.m('MULTIPLY', ang, 8.), t.m('MULTIPLY', warp, 60.))); k = t.m('MULTIPLY', t.m('ADD', A, B), .5)
+    c = t.mix(k, (.235, .024, .018), (.022, .013, .014)); c = t.mix(t.m('MULTIPLY', f, .30), c, (.20, .13, .11)); c = t.mix(t.m('MULTIPLY', t.ss(n, .5, .75), .28), c, (.17, .105, .06))
+    dust = t.m('MULTIPLY', t.ss(y, .17, .05), t.ss(n, .38, .62)); c = t.mix(t.m('MULTIPLY', dust, .45), c, (.15, .09, .05))
+    st = t.ss(t.m('ABSOLUTE', t.m('SUBTRACT', y, .080)), .0011, .0004); dash = t.ss(t.m('SINE', t.m('MULTIPLY', ang, 75.)), -.2, .2); st = t.m('MULTIPLY', st, dash); c = t.mix(t.m('MULTIPLY', st, .7), c, (.45, .33, .24))
+    weave = t.m('ADD', t.m('SINE', t.m('MULTIPLY', t.m('ADD', y, t.m('MULTIPLY', ang, .045)), 4200.)), t.m('MULTIPLY', f, 2.)); h = t.m('ADD', t.m('MULTIPLY', weave, .06), t.m('ADD', n, t.m('MULTIPLY', st, -.3)))
+    p = t.n('ShaderNodeBsdfPrincipled', Roughness=.95); t.put(p.inputs['Base Color'], c); p.inputs['Specular IOR Level'].default_value = .08; p.inputs['Sheen Weight'].default_value = .12; p.inputs['Sheen Roughness'].default_value = .45; t.put(p.inputs['Normal'], t.bump(h, .55, .005)); return p.outputs[0]
 def m_water(t):
     p = t.n('ShaderNodeNewGeometry').outputs['Position']; n = t.noise(t.v('MULTIPLY', p, (1., 2.2, 1.)), .55, 4., .6); return principled(t, (.012, .055, .06), .06, t.bump(n, .25, .5), .6)
 def m_bird(t): return principled(t, (.03, .028, .03), .7)
@@ -129,18 +133,22 @@ def curve(keys):
     return lambda f: p(min(max(f, lo), hi))
 def scurve(keys):
     x = [a[0] for a in keys]; y = np.array([a[1] for a in keys], float); p = CubicSpline(x, y, bc_type='clamped'); return lambda f: p(min(max(f, x[0]), x[-1]))
-ZS = curve([(0, .27), (8, .235), (34, .0), (400, 0)])
+ZS = curve([(0, .17), (8, .150), (34, .0), (400, 0)])
 FILL = curve([(52, 0), (65, .85), (76, .85), (79, .95), (88, .95), (91, 1)])
 GROW = curve([(98, 0), (122, .10), (160, .42), (205, .80), (250, 1.), (400, 1.)])
 WAVE = curve([(0, -4.), (138, -4.), (150, -1.6), (200, 1.7), (232, 3.7), (262, 5.4), (290, 8.2), (306, 10.), (400, 10)])
 CAM = scurve([(0, (0, -.60, .80)), (50, (.01, -.56, .74)), (92, (0, -.62, .80)), (128, (-.12, -1.75, 1.15)), (165, (-1.3, -8.0, 1.9)), (205, (-4.0, -27., 5.)), (250, (-6., -41., 12.)), (336, (-13., -56., 25.))])
 TGT = scurve([(0, (0, .03, .20)), (50, (0, .02, .10)), (92, (0, .03, .18)), (128, (0, .0, .62)), (165, (0, 0, 2.6)), (205, (.3, 0, 6.4)), (250, (0., 10, 8.)), (336, (-4., 30, 15.5))])
 LENS = curve([(0, 27), (95, 27), (165, 24), (250, 26), (336, 28)])
+def rejoin(old, keys, f1=128):
+    """new opening keys, matching position and velocity of the original path at f1"""
+    x = [k[0] for k in keys]+[f1]; y = np.array([k[1] for k in keys]+[old(f1)], float); sp = CubicSpline(x, y, bc_type=((1, np.zeros(3)), (1, (old(f1+.01)-old(f1-.01))/.02))); return lambda f: old(f) if f >= f1 else sp(max(f, 0))
+CAM = rejoin(CAM, [(0, (0, -.41, .62)), (48, (.008, -.385, .565)), (74, (0, -.465, .67)), (92, (0, -.50, .71))]); TGT = rejoin(TGT, [(0, (0, .03, .16)), (48, (0, .02, .105)), (74, (0, .02, .125)), (92, (0, .025, .155))]); LENS_ = LENS; LENS = lambda f: LENS_(f)-4.5*(1-smooth(90, 128, f))
 SUNAZ = curve([(0, -62), (95, -56), (205, 8), (260, 17), (336, 19)]); SUNEL = curve([(0, 30), (95, 32), (165, 38), (230, 16), (336, 10.5)])      # az from +Y toward +X
 LOOK = curve([(0, 0), (120, 0), (200, .55), (270, 1), (400, 1)])
 TIME = curve([(0, 0), (95, .12), (120, .5), (225, 5.6), (260, 6.3), (336, 6.8)])
-def hold(z): return (.098, -.058, z-.055+.050), (-24, 66, 34)
-RK = [(0, *hold(ZS(0)[0]), 1, 0)]+[(f, *hold(ZS(f)[0]), 1, 0) for f in range(4, 35, 3)]+[(36, *hold(0), 1, 0), (43, (.165, -.065, .035), (-22, 62, 32), .5, 0), (50, (.27, -.10, .10), (-20, 62, 24), .3, .4), (54, (.27, -.09, .075), (-14, 60, 34), .4, .4),
+def hold(z): return (.090, -.064, z-.055+.052), (-26, 64, 25)
+RK = [(0, *hold(ZS(0)[0]), 1, 0)]+[(f, *hold(ZS(f)[0]), 1, 0) for f in range(4, 35, 3)]+[(36, *hold(0), 1, 0), (43, (.155, -.068, .037), (-24, 60, 25), .5, 0), (50, (.27, -.10, .10), (-20, 62, 24), .3, .4), (54, (.27, -.09, .075), (-14, 60, 34), .4, .4),
      (64, (.135, -.115, .085), (-12, 34, 32), .3, .6), (70, (.125, -.150, .150), (-10, 8, 30), 0, 1), (76, (.118, -.140, .083), (-9, 5, 30), 0, 1), (82, (.115, -.155, .135), (-7, 8, 30), 0, 1), (88, (.112, -.140, .079), (-9, 4, 30), 0, 1), (92, (.116, -.15, .085), (-8, 5, 30), 0, 1),
      (99, (.17, -.24, .17), (-12, 18, 20), .2, .6), (112, (.36, -.80, .20), (-30, 30, 5), .3, 0), (118, (.4, -1.6, -.4), (-30, 30, 5), .3, 0)]
 RH = curve([(k[0], (*k[1], *k[2], k[3], k[4])) for k in RK])
@@ -163,11 +171,23 @@ class Film:
             o += 24
         s.roots = mesh('roots', roots, rf, [M['stem']])
         # hands
-        r, F, H, Pp, coat = G.hand(); sv, sf = G.sleeve(); s.hands = []
+        r, F, H, Pp, coat = G.hand(); sv, sf, sl_, sca, ssa = G.sleeve(); s.hands = []
         for sg in (1, -1):
-            mir = np.array([sg, 1, 1]); ff = F if sg > 0 else F[:, ::-1]; h = mesh('hand', r*mir, ff, [M['glove']], attrs=dict(coat=coat)); h.shape_key_add(name='b')
+            mir = np.array([sg, 1, 1]); fl = lambda q: q if sg > 0 else q[:, ::-1]
+            arm = bpy.data.objects.new('rig', bpy.data.armatures.new('rig')); sc.collection.objects.link(arm); C.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
+            for nm, h0, h1 in (('hand', 0, .1), ('fore', -G.LF, 0), ('upper', -G.LF-G.LU, -G.LF)): b_ = arm.data.edit_bones.new(nm); b_.head = (0, h0, 0); b_.tail = (0, h1, 0); b_.roll = 0
+            bpy.ops.object.mode_set(mode='OBJECT')
+            for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
+            h = mesh('hand', r*mir, fl(F), [M['glove']], attrs=dict(coat=coat, rx=r[:, 0], ry=r[:, 1], rz=r[:, 2])); h.shape_key_add(name='b')
             for nm, K in (('hold', H), ('pat', Pp)): k = h.shape_key_add(name=nm); k.data.foreach_set('co', (K*mir).astype(np.float32).ravel())
-            sl = mesh('sleeve', sv*mir, sf, [M['sleeve']]); sl.parent = h; h.rotation_mode = 'YXZ'; s.hands.append((h, sl, sg))
+            sl = mesh('sleeve', sv*mir, fl(sf), [M['sleeve']], attrs=dict(len=sl_, ca=sca, sa=ssa)); hw = smooth(-.050, .006, r[:, 1]); fw = smooth(-G.LF-.050, -G.LF+.050, sv[:, 1])
+            for o, wts in ((h, dict(hand=hw, fore=1-hw)), (sl, dict(fore=fw, upper=1-fw))):
+                for nm, w in wts.items():
+                    vg = o.vertex_groups.new(name=nm); qn = np.round(w*50).astype(int)
+                    for lv in np.unique(qn):
+                        if lv: vg.add(np.nonzero(qn == lv)[0].tolist(), lv/50, 'REPLACE')
+                md = o.modifiers.new('a', 'ARMATURE'); md.object = arm
+            s.hands.append((h, sl, sg, arm))
         # crumbs & stones
         soil = [mesh('c', *G.blob(i, amp=.5, sub=2), [M['soil']]) for i in range(5)]; n = 2600; a = rng.uniform(0, 6.283, n); rr = np.abs(rng.normal(.265, .075, n)); keep = rr > .19; a, rr = a[keep], rr[keep]; n = len(a); x, y = rr*np.cos(a), rr*np.sin(a)
         from scipy.spatial import cKDTree
@@ -207,12 +227,19 @@ class Film:
             s.cam.keyframe_insert('location', frame=f); s.cam.keyframe_insert('rotation_euler', frame=f); s.cam.data.keyframe_insert('lens', frame=f); s.cam.data.dof.keyframe_insert('focus_distance', frame=f)
             if f < 125:
                 for o in (s.bark, s.juv, s.ball, s.roots): o.location.z = ZS(f)[0]; o.keyframe_insert('location', index=2, frame=f)
-                for h, sl, sg in s.hands:
+                for h, sl, sg, arm in s.hands:
                     # left hand trails the right by a frame or two once planting starts, so the pair never looks mirrored
-                    k = RH(f if sg > 0 or f < 38 else f-1.5*smooth(38, 46, f)); j = .004*math.sin(f*.21+sg)*smooth(38, 50, f); h.location = (sg*k[0], k[1]+j-(.018*smooth(66, 72, f) if sg < 0 else 0), k[2]+j*.5+(.012*smooth(66, 72, f) if sg < 0 else 0)); h.rotation_euler = [math.radians(a) for a in (k[3], sg*k[4], sg*k[5])]
-                    h.keyframe_insert('location', frame=f); h.keyframe_insert('rotation_euler', frame=f)
+                    k = RH(f if sg > 0 or f < 38 else f-1.5*smooth(38, 46, f)); j = .004*math.sin(f*.21+sg)*smooth(38, 50, f)
+                    W = np.array([sg*k[0], k[1]+j-(.018*smooth(66, 72, f) if sg < 0 else 0), k[2]+j*.5+(.012*smooth(66, 72, f) if sg < 0 else 0)]); H_ = Euler([math.radians(a) for a in (k[3], sg*k[4], sg*k[5])], 'YXZ').to_matrix()
+                    Sh, El = G.arm_ik(np.array(p)+[sg*.185, -.10, -.165], W, sg); hx = np.array(H_.col[0])
+                    def frame(o, y): y = G.norm(y); x = G.norm(hx-y*(hx@y)); z = np.cross(x, y); return Matrix([[x[i], y[i], z[i], o[i]] for i in range(3)]+[[0, 0, 0, 1]])
+                    Rf = frame(W, W-El); Ru = frame(El, El-Sh) @ Matrix.Translation((0, G.LF, 0)); Mh = Matrix.Translation(W) @ H_.to_4x4()
+                    for nm, X in (('hand', Mh), ('fore', Rf), ('upper', Ru)):
+                        pb = arm.pose.bones[nm]; X = arm.data.bones[nm].matrix_local.inverted() @ X @ arm.data.bones[nm].matrix_local; q = X.to_quaternion(); old = pb.get('q')
+                        if old is not None and q.dot(Vector(old) if False else type(q)(old)) < 0: q.negate()
+                        pb['q'] = list(q); pb.location = X.to_translation(); pb.rotation_quaternion = q; pb.keyframe_insert('location', frame=f); pb.keyframe_insert('rotation_quaternion', frame=f)
                     for nm, v in zip(('hold', 'pat'), k[6:8]): b = h.data.shape_keys.key_blocks[nm]; b.value = float(np.clip(v, 0, 1)); b.keyframe_insert('value', frame=f)
-        for h, sl, _ in s.hands:
+        for h, sl, _, arm in s.hands:
             for o in (h, sl):
                 for f, v in ((0, False), (118, True)): o.hide_render = v; o.keyframe_insert('hide_render', frame=f)
     def apply(s, f):

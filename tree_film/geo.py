@@ -226,7 +226,7 @@ def hand():
         D = np.where(True, smin(D, S, .0045 if c < 4 else .007), 0)
     # wrist + knit cuff
     y = G[..., 1]; rr = np.hypot(G[..., 0]/1.18, G[..., 2]/.86); cuff = np.maximum(rr-(.0305+.0012*np.sin(y*900)+.02*np.maximum(-y-.03, 0)*1.), np.abs(y+.042)-.030); D = smin(D, cuff, .003)
-    V, F, N, _ = marching_cubes(D, 0, spacing=(h,)*3); V += lo
+    V, F, N, _ = marching_cubes(D, 0, spacing=(h,)*3); V += lo; V[:, [0, 2]] *= (1-.24*smooth(-.036, -.054, V[:, 1]))[:, None]      # knit cuff tucks into the shirt
     W = np.stack([1/np.maximum(seg(V, a, b)[0]-r*.6, .0012)**3.5 for a, b, r, _ in B], 1); W[V[:, 1] < .06, 1:13] *= .0
     W[:, 0] *= 1.6; W /= W.sum(1, keepdims=True)
     def pose(p, sp):
@@ -235,10 +235,24 @@ def hand():
         return out
     coat = smooth(.004, -.004, V[:, 2]+.003*np.sin(V[:, 0]*160)-.0*V[:, 1]); tips = 1-np.clip(W[:, [0]].sum(1)*1.5, 0, 1); coat = np.maximum(coat, tips*smooth(.12, .135, V[:, 1]))*smooth(-.006, .002, V[:, 1])
     return pose(REST, 1.), F[:, ::-1], pose(HOLD, .9), pose(PAT, .5), coat
+LF, LU = .255, .290          # wrist-elbow, elbow-shoulder (adult proportions; the gloved hand is .19 long)
 def sleeve():
-    n, m = 90, 64; t = np.linspace(0, 1, n); th = np.arange(m)/m*2*np.pi; V = []
-    for u in t:
-        r = .0415+.010*u+.003*math.sin(u*46+1.3*math.sin(u*9))*(1-.6*u)+(.004 if u < .035 else 0)
-        rr = r*(1+.05*np.sin(3*th+u*13)+.03*np.sin(5*th-u*21)); V.append(np.c_[rr*np.cos(th)*1.12, np.full(m, -.056-.60*u), rr*np.sin(th)*.95])
+    """shirt sleeve along -Y from the wrist (origin): button cuff, forearm muscle, elbow folds, upper arm"""
+    n, m = 220, 96; L = LF+LU+.14; d = .046+(L-.046)*np.linspace(0, 1, n); th = np.arange(m)/m*2*np.pi; D, A = np.meshgrid(d, th, indexing='ij')
+    r = np.interp(d, [.04, .10, .17, .225, .255, .30, .40, .58], [.0372, .0395, .0465, .0485, .0475, .0500, .0560, .0640]); r = np.convolve(np.pad(r, 8, 'edge'), np.ones(17)/17, 'valid')[:, None]
+    c, s_ = np.cos(A), np.sin(A)
+    # cloth: long drag folds, tight compression folds inside the elbow, slack bunching above the cuff
+    drag = fbm(c*1.5+D*7+9, s_*1.5+D*16, 4, 61); el = np.exp(-((D-LF)/.055)**2); bunch = np.exp(-((D-.095)/.030)**2)
+    f1 = np.sin((D-LF)*150+2.2*fbm(c*1.2+4, s_*1.2+D*9, 3, 62)+1.2*s_); f2 = np.sin(D*190+2.6*fbm(c*1.3, s_*1.3+D*6, 3, 63))
+    w = .0046*drag+.0016*el*f1*(.6+.4*s_)+.0011*bunch*f2+.0009*fbm(c*4+D*20, s_*4+D*60, 3, 64); cuff = 1-smooth(.080, .090, D); w = w*(1-.85*cuff)+.0022*cuff
+    w -= .004*np.exp(-((D-.046)/.0015)**2)          # rolled hem edge
+    R_ = r+w; wr = 1-smooth(.05, .17, D); V = np.stack([R_*c*(1+.16*wr), -D, R_*s_*(1-.14*wr)], -1)
+    # inner wall so the cuff has an opening instead of a paper edge
+    V = np.concatenate([V[:1]*[.86, 1, .86]-[0, .03, 0], V[:1]*[.90, 1, .90], V]); n += 2; D = np.concatenate([D[:1], D[:1], D]); A = np.concatenate([A[:1]]*2+[A])
     I = (np.arange(n-1)*m)[:, None]; J = np.arange(m)[None]
-    return np.concatenate(V), np.stack([I+J, I+(J+1) % m, I+m+(J+1) % m, I+m+J], -1).reshape(-1, 4)
+    return V.reshape(-1, 3), np.stack([I+J, I+(J+1) % m, I+m+(J+1) % m, I+m+J], -1).reshape(-1, 4), D.ravel(), np.cos(A).ravel(), np.sin(A).ravel()
+def arm_ik(S, W, side):
+    """two-bone IK. returns shoulder, elbow; the shoulder is allowed to reach forward a little"""
+    d = W-S; L = np.linalg.norm(d); mx = (LF+LU)*.965
+    if L > mx: S = W-d/L*mx; d = W-S; L = mx
+    L = max(L, .16); u = d/L; a = (LU**2-LF**2+L*L)/(2*L); h = math.sqrt(max(LU**2-a*a, 0)); p = np.array([side*.30, -.62, -.72]); p = norm(p-u*(p@u)); return S, S+u*a+p*h
